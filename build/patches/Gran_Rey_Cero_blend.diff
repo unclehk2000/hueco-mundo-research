@@ -1,0 +1,523 @@
+--- Gran_Rey_Cero_5Nov.pine
++++ Gran_Rey_Cero_blend.pine
+@@ -9,7 +9,7 @@
+ // CPI days, with the day's wording held above price), the window's high / low box on CPI days and the day after, and every
+ // CPI 08:30 candle kept and extended to the right, labelled wild / average / quiet against past CPI candles.
+ // Price chart: two PO3-style candles to the right of price. The daily slot is the model candle (the typical OHLC of this
+-// event's days since 2018, scaled to today's ADR20 and anchored at today's open) with today's live candle filling it
++// event's days since 2018, sized by Rikugan's R × the event's multiplier, or today's ADR20, and anchored at today's open) with today's live candle filling it
+ // from inside; the weekly slot is the live week. Each carries a small chip with its range in points and the time left in
+ // the candle. The model candle is a map of typical size, not a forecast of direction. The candles use Hadō 99's candle
+ // settings (width / gap auto, ICT / up-down / custom colours, wick width, forming candle dashed) and move with setters on
+@@ -32,26 +32,26 @@
+ // ═══════════════════════════════════════════════════════════════ Inputs
+ grpW = "View"
+ paneI   = input.string("Event clock", "Pane", options = ["Event clock", "Cards only"], group = grpW, tooltip = "What the indicator pane shows. Event clock: today's running range (or net move) against CPI days at the same time of day. Cards only: an empty pane for the clock card if you keep it there.", display = display.none)
+-clkMet  = input.string("Range", "Clock measure", options = ["Range", "Net move"], group = grpW, tooltip = "Range: the day's high − low so far. Net move: price − the 18:00 open. Both in points, against the same measure on this event's days (2018–26), scaled to today's ADR20 of the trading day. Needs an intraday chart of 60 minutes or lower.", display = display.none)
++clkMet  = input.string("Range", "Clock measure", options = ["Range", "Net move"], group = grpW, tooltip = "Range: the day's high − low so far. Net move: price − the 18:00 open. Both in points, against the same measure on this event's days (2018–26), scaled to Rikugan's R × the day's multiplier (Rikugan blend), or to today's ADR20 of the trading day with that off. Needs an intraday chart of 60 minutes or lower.", display = display.none)
+ themeI  = input.string("Auto", "Theme", options = ["Auto", "Dark", "Light"], group = grpW, tooltip = "Auto follows the chart background.", display = display.none)
+ layI    = input.string("Desktop", "Layout", options = ["Desktop", "Mobile"], group = grpW, tooltip = "Desktop: the event, VIX and DXY cards on the price chart and the clock card, every row.\nMobile: one narrow card for a phone screen. A header with the next or current event, a NOW row that reads the clock, the held rows (or the tally) in short form, and one line each for VIX and DXY. The clock card folds into the NOW row; the DXY range battery, the 4-week row and 10Y are left out. For a phone, use a separate chart layout set to Mobile, since layouts sync across devices.", display = display.none)
+ crdSzI  = input.string("Small", "Card text", options = ["Tiny", "Small", "Normal"], group = grpW, display = display.none)
+-txtM   = input.string("Auto (theme)", "Text colour", options = ["Auto (theme)", "Custom"], group = grpW, inline = "tx", tooltip = "Auto: white text on a dark background, black on a light one. Custom: your own colours, for backgrounds where the automatic choice clashes: chart = the labels that follow the chart background, card = the card text.", display = display.none)
+-txtCh  = input.color(#131722, "chart", group = grpW, inline = "tx", display = display.none)
+-txtCd  = input.color(#131722, "card", group = grpW, inline = "tx", display = display.none)
++txtM   = input.string("Auto (theme)", "Text colour · chart · card", options = ["Auto (theme)", "Custom"], group = grpW, inline = "tx", tooltip = "Auto: white text on a dark background, black on a light one. Custom: your own colours, for backgrounds where the automatic choice clashes: chart = the labels that follow the chart background, card = the card text.", display = display.none)
++txtCh  = input.color(#131722, "", group = grpW, inline = "tx", display = display.none)
++txtCd  = input.color(#131722, "", group = grpW, inline = "tx", display = display.none)
+ 
+ grpE = "Event day"
+ anchorI  = input.string("Trading day (18:00)", "Day", options = ["Trading day (18:00)", "NY midnight", "RTH (09:30–16:14)"], group = grpE, tooltip = "Which day the daily candle and its model use.\nTrading day: the CME daily candle, 18:00 → 17:00 ET.\nNY midnight: 00:00 → 17:00 ET.\nRTH: 09:30 → 16:14 ET (close of the 16:14 bar).\nThe clock always runs on the trading day.", display = display.none)
+-showGh   = input.bool(true, "Model candle", group = grpE, inline = "g1", display = display.none)
+-offDayI  = input.string("Next event's model", "On other days", options = ["Next event's model", "Hide"], group = grpE, inline = "g1", tooltip = "The model candle always uses this indicator's own event. On its event days it is anchored to today's open. On other days it can show the next event's model, dimmed, around today's candle (a size reference, not a forecast), or be hidden.", display = display.none)
+-showPL   = input.bool(true, "Model high / low lines", group = grpE, inline = "g2", tooltip = "Dotted lines from the day's start to the model candle's high and low, on event days.", display = display.none)
+-markEv   = input.bool(true, "Mark releases", group = grpE, inline = "g3", display = display.none)
+-markD    = input.int(90, "and model structure for the last (days)", minval = 5, maxval = 400, group = grpE, inline = "g3", display = display.none)
++showGh   = input.bool(true, "Model candle · On other days", group = grpE, inline = "g1", display = display.none)
++offDayI  = input.string("Next event's model", "", options = ["Next event's model", "Hide"], group = grpE, inline = "g1", tooltip = "The model candle always uses this indicator's own event. On its event days it is anchored to today's open. On other days it can show the next event's model, dimmed, around today's candle (a size reference, not a forecast), or be hidden.", display = display.none)
++showPL   = input.bool(true, "Model high / low lines", group = grpE, tooltip = "Dotted lines from the day's start to the model candle's high and low, on event days.", display = display.none)
++markEv   = input.bool(true, "Mark releases and model structure for the last (days)", group = grpE, inline = "g3", display = display.none)
++markD    = input.int(90, "", minval = 5, maxval = 400, group = grpE, inline = "g3", display = display.none)
+ 
+ grpS = "Model structure"
+ showStr = input.bool(true, "Draw the model's levels and windows", group = grpS, display = display.none)
+-cLvl    = input.color(#ffb300, "Levels", group = grpS, inline = "s1", display = display.none)
+-lblI    = input.string("Tiny", "Labels", options = ["Tiny", "Small", "Normal"], group = grpS, inline = "s1", display = display.none)
++cLvl    = input.color(#ffb300, "Levels · Labels", group = grpS, inline = "s1", display = display.none)
++lblI    = input.string("Tiny", "", options = ["Tiny", "Small", "Normal"], group = grpS, inline = "s1", display = display.none)
+ showDR0 = input.bool(true, "Pre-CPI range 07:30–08:29", group = grpS, inline = "d0", display = display.none)
+ cDR0    = input.color(#90a4ae, "", group = grpS, inline = "d0", display = display.none)
+ stDR0   = input.string("Dashed", "", options = ["Solid", "Dashed", "Dotted"], group = grpS, inline = "d0", tooltip = "Stage 1: the hour before the release, drawn live from 07:30. It stops at the bar where the release first takes one of its sides (marked 1st sweep). The first side taken went on to be the day's bigger move from 08:30 on 70% of NQ CPI days (67% ES) vs 56% on normal days.", display = display.none)
+@@ -59,35 +59,35 @@
+ cDR     = input.color(#ffb300, "", group = grpS, inline = "d1", display = display.none)
+ stDR    = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], group = grpS, inline = "d1", display = display.none)
+ wDR     = input.int(1, "", minval = 1, maxval = 4, group = grpS, inline = "d1", tooltip = "The 08:30–09:00 high and low, drawn live through the window, then fixed at 09:00 and carried right to the end you pick.", display = display.none)
+-drEq    = input.bool(true, "CE (50%)", group = grpS, inline = "d2", display = display.none)
+-drFill  = input.bool(false, "Fill", group = grpS, inline = "d2", display = display.none)
+-drExt   = input.bool(true, "±0.25", group = grpS, inline = "d2", display = display.none)
+-drEnd   = input.string("17:00", "Run to", options = ["11:00", "16:14", "17:00"], group = grpS, inline = "d2", tooltip = "17:00 = the end of the CME trading day.", display = display.none)
++drEq    = input.bool(true, "CE (50%) · Run to", group = grpS, inline = "d2", display = display.none)
++drFill  = input.bool(false, "Fill", group = grpS, display = display.none)
++drExt   = input.bool(true, "±0.25", group = grpS, display = display.none)
++drEnd   = input.string("17:00", "", options = ["11:00", "16:14", "17:00"], group = grpS, inline = "d2", tooltip = "17:00 = the end of the CME trading day.", display = display.none)
+ showWkO = input.bool(true, "NQ · ES · RTY vs week open at 08:30 and 09:30", group = grpS, tooltip = "One readout under the release: each index against its own week open (Sunday 18:00), at 08:30 and at the 09:30 open, the SMT idea behind Genjutsu Kai. Micro charts read MNQ · MES · M2K.", display = display.none)
+-relLenI = input.string("1 min", "08:30 candle", options = ["1 min", "5 min", "15 min"], group = grpS, inline = "s2", tooltip = "The CPI release candle kept and extended to the right. On a chart above this timeframe the bar holding 08:30 is used. Wild / average / quiet = top / middle / bottom third of CPI release candles of the same length since 2018, as a share of ADR20.", display = display.none)
+-relKeep = input.int(6, "keep last", minval = 1, maxval = 30, group = grpS, inline = "s2", display = display.none)
+-showWin = input.bool(false, "08:30–09:00 box", group = grpS, inline = "s3", display = display.none)
+-showYC  = input.bool(true, "Yesterday's RTH close", group = grpS, inline = "s3", display = display.none)
+-winLn   = input.bool(true, "08:30 / 09:00 lines", group = grpS, inline = "s4", display = display.none)
++relLenI = input.string("1 min", "08:30 candle · keep last", options = ["1 min", "5 min", "15 min"], group = grpS, inline = "s2", tooltip = "The CPI release candle kept and extended to the right. On a chart above this timeframe the bar holding 08:30 is used. Wild / average / quiet = top / middle / bottom third of CPI release candles of the same length since 2018, as a share of ADR20.", display = display.none)
++relKeep = input.int(6, "", minval = 1, maxval = 30, group = grpS, inline = "s2", display = display.none)
++showWin = input.bool(false, "08:30–09:00 box", group = grpS, display = display.none)
++showYC  = input.bool(true, "Yesterday's RTH close", group = grpS, display = display.none)
++winLn   = input.bool(true, "08:30 / 09:00 lines · width", group = grpS, inline = "s4", display = display.none)
+ cWinL   = input.color(#2962ff, "", group = grpS, inline = "s4", display = display.none)
+-winLW   = input.int(3, "width", minval = 1, maxval = 10, group = grpS, inline = "s4", display = display.none)
+-winBg   = input.bool(true, "Shade the window", group = grpS, inline = "s5", display = display.none)
+-winDays = input.string("Every weekday", "on", options = ["Every weekday", "CPI days and the day after", "CPI days"], group = grpS, inline = "s5", tooltip = "Full-height lines at 08:30 and 09:00 ET with the window shaded between them, in the line colour: strongest on CPI days, lighter on the day after, faint on other weekdays.", display = display.none)
+-showNot = input.bool(true, "CPI flag and day wording", group = grpS, inline = "s6", display = display.none)
++winLW   = input.int(3, "", minval = 1, maxval = 10, group = grpS, inline = "s4", display = display.none)
++winBg   = input.bool(true, "Shade the window on", group = grpS, inline = "s5", display = display.none)
++winDays = input.string("Every weekday", "", options = ["Every weekday", "CPI days and the day after", "CPI days"], group = grpS, inline = "s5", tooltip = "Full-height lines at 08:30 and 09:00 ET with the window shaded between them, in the line colour: strongest on CPI days, lighter on the day after, faint on other weekdays.", display = display.none)
++showNot = input.bool(true, "CPI flag and day wording · height", group = grpS, inline = "s6", display = display.none)
+ cNote   = input.color(#e53935, "", group = grpS, inline = "s6", display = display.none)
+ noteSzI = input.string("Small", "", options = ["Tiny", "Small", "Normal", "Large", "Huge"], group = grpS, inline = "s6", display = display.none)
+-noteUp  = input.int(12, "height", minval = 0, maxval = 300, group = grpS, inline = "s6", tooltip = "CPI day: a flag above the release bar, tied by a stem to the 08:30 open; it rises with the release push to 09:00. The day after and other days get a quiet tag instead. Height = % of ADR20 above the bar's high. Leave a wording box empty to hide that day's tag.", display = display.none)
++noteUp  = input.int(12, "", minval = 0, maxval = 300, group = grpS, inline = "s6", tooltip = "CPI day: a flag above the release bar, tied by a stem to the 08:30 open; it rises with the release push to 09:00. The day after and other days get a quiet tag instead. Height = % of ADR20 above the bar's high. Leave a wording box empty to hide that day's tag.", display = display.none)
+ txCPI   = input.string("here we go folks", "CPI day", group = grpS, display = display.none)
+ txAft   = input.string("you just missed me folks", "Day after", group = grpS, display = display.none)
+ txOth   = input.string("nothing to see here folks", "Other days", group = grpS, display = display.none)
+ 
+ grpC = "PO3 candles"
+ showWk = input.bool(true, "Weekly candle", group = grpC, inline = "c0", display = display.none)
+-showCh = input.bool(true, "Chips", group = grpC, inline = "c0", display = display.none)
++showCh = input.bool(true, "Chips", group = grpC, display = display.none)
+ chSzI  = input.string("Small", "", options = ["Tiny", "Small", "Normal"], group = grpC, inline = "c0", tooltip = "Chips: each candle's range in points. The daily chip adds the model's range and how much of it today has filled.", display = display.none)
+ offI   = input.int(24, "Offset (bars right of price)", minval = 1, maxval = 100, group = grpC, display = display.none)
+-widI   = input.int(0, "Width", minval = 0, maxval = 40, group = grpC, inline = "c1", display = display.none)
+-gapI   = input.int(0, "gap", minval = 0, maxval = 40, group = grpC, inline = "c1", tooltip = "Today's candle width and the gap between the daily and weekly slots, in chart bars. 0 = auto: 8 and 10 on 1–2 minute charts, 6 and 8 up to 5 minutes, 4 and 6 above. The model candle is 6 bars wider than today's candle.", display = display.none)
++widI   = input.int(0, "Width · gap", minval = 0, maxval = 40, group = grpC, inline = "c1", display = display.none)
++gapI   = input.int(0, "", minval = 0, maxval = 40, group = grpC, inline = "c1", tooltip = "Today's candle width and the gap between the daily and weekly slots, in chart bars. 0 = auto: 8 and 10 on 1–2 minute charts, 6 and 8 up to 5 minutes, 4 and 6 above. The model candle is 6 bars wider than today's candle.", display = display.none)
+ pStyI  = input.string("ICT (green / black)", "Colours", options = ["ICT (green / black)", "Up / down (see-through)", "Custom"], group = grpC, tooltip = "As Hadō 99's candles. ICT: green up bodies, black down bodies, black borders and wicks, as on ICT's charts (white instead of black on a dark chart). Up / down: see-through green and red bodies. Custom: the six colours below.", display = display.none)
+ pBdU   = input.color(#a5d6a7, "Body", group = grpC, inline = "c2", display = display.none)
+ pBdD   = input.color(#2e2e2e, "", group = grpC, inline = "c2", display = display.none)
+@@ -97,8 +97,8 @@
+ pWkD   = input.color(#2e2e2e, "", group = grpC, inline = "c4", display = display.none)
+ pWkW   = input.int(1, "Wick width", minval = 1, maxval = 4, group = grpC, display = display.none)
+ cGh    = input.color(#e53935, "Model candle", group = grpC, display = display.none)
+-pCdI   = input.bool(true, "Countdown", group = grpC, inline = "c5", tooltip = "Countdown: the time left in today's and this week's candle, in their chips (over the candles with the chips off). Forming candle dashed: today's and this week's candles get a dashed border while they form.", display = display.none)
+-pLivI  = input.bool(true, "Forming candle dashed", group = grpC, inline = "c5", display = display.none)
++pCdI   = input.bool(true, "Countdown", group = grpC, tooltip = "Countdown: the time left in today's and this week's candle, in their chips (over the candles with the chips off). Forming candle dashed: today's and this week's candles get a dashed border while they form.", display = display.none)
++pLivI  = input.bool(true, "Forming candle dashed", group = grpC, display = display.none)
+ showPx = input.bool(true, "Prices", group = grpC, inline = "c6", display = display.none)
+ pxSzI  = input.string("Small", "", options = ["Tiny", "Small", "Normal"], group = grpC, inline = "c6", display = display.none)
+ showLv = input.bool(true, "Today's open / high / low lines", group = grpC, display = display.none)
+@@ -112,20 +112,28 @@
+ 
+ grpR = "Cards"
+ crdPosI = input.string("Top right", "Price-chart cards", options = ["Top left", "Top center", "Top right", "Middle left", "Middle right", "Bottom left", "Bottom center", "Bottom right"], group = grpR, tooltip = "The event, VIX and DXY cards stack in one corner of the price chart.", display = display.none)
+-showEv  = input.bool(true, "Event card", group = grpR, inline = "r1", display = display.none)
++showEv  = input.bool(true, "Event card · last", group = grpR, inline = "r1", display = display.none)
+ evMode  = input.string("Checklist", "", options = ["Checklist", "Tally"], group = grpR, inline = "r1", display = display.none)
+-talN    = input.int(12, "last", minval = 3, maxval = 60, group = grpR, inline = "r1", tooltip = "Checklist: only results that held in 2018–24 and again in 2025–26 (p < 0.05 over the full sample, same side in both periods).\nTally: the last N event days (up / down closes, average RTH gap) and where price sits in this week's and this month's range, in octants: top quarter (octants 7–8) = premium, bottom quarter (1–2) = discount.", display = display.none)
+-showVx  = input.bool(true, "VIX card", group = grpR, inline = "r2", display = display.none)
+-showDx  = input.bool(true, "DXY card", group = grpR, inline = "r2", display = display.none)
++talN    = input.int(12, "", minval = 3, maxval = 60, group = grpR, inline = "r1", tooltip = "Checklist: only results that held in 2018–24 and again in 2025–26 (p < 0.05 over the full sample, same side in both periods).\nTally: the last N event days (up / down closes, average RTH gap) and where price sits in this week's and this month's range, in octants: top quarter (octants 7–8) = premium, bottom quarter (1–2) = discount.", display = display.none)
++showVx  = input.bool(true, "VIX card", group = grpR, display = display.none)
++showDx  = input.bool(true, "DXY card", group = grpR, display = display.none)
+ showCk  = input.bool(true, "Clock card", group = grpR, inline = "r3", display = display.none)
+ ckOn    = input.string("Indicator pane", "", options = ["Price chart", "Indicator pane"], group = grpR, inline = "r3", display = display.none)
+ ckPosI  = input.string("Top right", "", options = ["Top left", "Top center", "Top right", "Middle left", "Middle right", "Bottom left", "Bottom center", "Bottom right"], group = grpR, inline = "r3", display = display.none)
+ 
+ grpM = "VIX · DXY · 10Y"
+-vixSym  = input.symbol("CBOE:VIX", "VIX", group = grpM, inline = "m0", display = display.none)
+-vixSize = input.bool(false, "Size the model candle by VIX", group = grpM, inline = "m0", tooltip = "Scales the event's median range by today's VIX: its prior close against its 20-day average and against ADR20. Fitted on 2018–24, it lifted the out-of-sample (2025–26) day-range R² from 0.24 to 0.34 on NQ and from 0.25 to 0.41 on ES. A size map, not a direction.", display = display.none)
+-dxySym  = input.symbol("TVC:DXY", "DXY", group = grpM, inline = "m1", display = display.none)
+-ylSym   = input.symbol("TVC:US10Y", "10Y", group = grpM, inline = "m1", tooltip = "DXY rows tested on DXY futures over the last three years (Oct 2023 → Aug 2026), first two years then the last one. US10Y: live readout only, no tested edge.", display = display.none)
++vixSym  = input.symbol("CBOE:VIX", "VIX", group = grpM, display = display.none)
++dxySym  = input.symbol("TVC:DXY", "DXY · 10Y", group = grpM, inline = "m1", display = display.none)
++ylSym   = input.symbol("TVC:US10Y", "", group = grpM, inline = "m1", tooltip = "DXY rows tested on DXY futures over the last three years (Oct 2023 → Aug 2026), first two years then the last one. US10Y: live readout only, no tested edge.", display = display.none)
++
++
++grpB = "Rikugan blend"
++rbSize  = input.bool(true, "Size by Rikugan R", group = grpB, tooltip = "Sizes the event clock and the model candle by Rikugan's R instead of ADR20: R = c × the prior VIX9D close ÷ 100 ÷ √252 × the 18:00 open (c: NQ 1.55, ES 1.12, RTY 1.72, YM 1.13), times the day's multiplier (median session range on these days ÷ all days, NQ + ES 2018–24 / 2025–26): NFP ×1.16 / 1.28, CPI ×1.14 / 1.08, FOMC eve ×0.91 / 0.75, day after FOMC ×1.29 / 1.25, FOMC day ×1.00 (×1.20 in 2018–24 did not hold, 0.99), other days ×0.97. On 2025–26 event days its error was 0.18–0.32 against 0.23–0.43 for ADR20 × the event's median. Needs Day = Trading day (18:00); otherwise ADR20.", display = display.none)
++rbBand  = input.string("Window + post-release", "Release bands", options = ["Window + post-release", "Window only", "Post-release only", "Off"], group = grpB, inline = "b1", tooltip = "Completion bands, as Rikugan's: from the range's low up and from its high down, at the p25 / p50 / p75 / p90 of that range on CPI days, in R (NQ + ES 2018–24). Window: the release half hour (08:30–08:59), 0.23 / 0.38 / 0.65 / 1.05R. Post-release: 08:30–16:59, 0.77 / 1.02 / 1.41 / 1.72R. A band hides once the range passes it. Share of 2025–26 days beyond each band (target 75 / 50 / 25 / 10): window 95 / 67 / 18 / 5, post-release 67 / 39 / 10 / 8.", display = display.none)
++cRB     = input.color(#26c6da, "", group = grpB, inline = "b1", display = display.none)
++rbTag   = input.bool(true, "Release tag", group = grpB, tooltip = "At the release bar: the nearer side of the session (since 18:00) and the odds a random walk gives it of being taken first, with the odds of reaching the next Rikugan band by 17:00 from the band reached before the release, and the bar's far end, which is the post-release extreme about one day in four (1–5 minute charts).", display = display.none)
++rbRx    = input.bool(false, "Rescale at +5 min from ZN", group = grpB, inline = "b3", display = display.none)
++znSym   = input.symbol("CBOT:ZN1!", "", group = grpB, inline = "b3", tooltip = "Five minutes after the release, the post-release bands are scaled by ZN's move: × exp(0.359 × (|move| ÷ 36.11 bp − 0.66)). Fitted 2018–24 on CPI days; 2025–26 error of the post-release median 0.324 → 0.261. 1-minute or 5-minute chart.", display = display.none)
+ 
+ // ── card corners: TradingView keeps one table per corner, so two cards set to the same corner of the same surface would draw
+ // over each other. Each later card in this list moves to the first free corner. Rule after the GXV / El3mentss rework's table
+@@ -381,9 +389,9 @@
+     bool hol = false
+     if dw >= 2 and dw <= 5
+         for j = 1 to 6 - dw
+-            if NP.includes(addDays(k, j))
++            if (NP.binary_search(addDays(k, j)) >= 0)
+                 hol := true
+-    FO.includes(k) ? 0 : NP.includes(k) ? 1 : CP.includes(k) ? 2 : FO.includes(pk) ? 3 : FO.includes(addDays(k, 1)) ? 4 : hol ? 5 : 6
++    (FO.binary_search(k) >= 0) ? 0 : (NP.binary_search(k) >= 0) ? 1 : (CP.binary_search(k) >= 0) ? 2 : (FO.binary_search(pk) >= 0) ? 3 : (FO.binary_search(addDays(k, 1)) >= 0) ? 4 : hol ? 5 : 6
+ typeShort(int ty) =>
+     switch ty
+         0 => "FOMC"
+@@ -467,9 +475,7 @@
+      + "20260311,-1,-1,-7.25,-0.107;20260410,1,-1,15.75,0.23;20260512,-1,1,-20.5,-0.276;20260610,-1,-1,-30.5,-0.413;20260714,1,1,20.0,0.265;20260812,1,-1,39.5,0.51"
+ TAL_END_ES = 20260828
+ TAL_NAME = "CPI"
+-talIs(int k, int pk) => CP.includes(k)
+-IVRV_NQ = -0.4706
+-IVRV_ES = -0.1745
++talIs(int k, int pk) => (CP.binary_search(k) >= 0)
+ ownCk(int k) =>
+     switch k
+         0 => 0
+@@ -485,7 +491,7 @@
+         1 => es ? "1416" : "1342"
+         => ""
+ ownProfile(int tk, int pk, int today) =>
+-    bool now = CP.includes(tk)
++    bool now = (CP.binary_search(tk) >= 0)
+     int  rf  = na(tk) ? today : math.max(tk, today)
+     [0, now, now ? tk : nextOf(CP, rf)]
+ ownNext(int today) =>
+@@ -564,6 +570,10 @@
+ float dxAtr = done(dA0, dA1, dTC)                             // DXY ATR20 of completed days
+ float ylPrev = done(yC0, yC1, yTC)
+ 
++// VIX9D for Rikugan's R (its completed daily close, as done() reads VIX); ZN on the chart's timeframe for the reaction rescale
++[r9TC, r9C0, r9C1] = request.security("CBOE:VIX9D", "D", [time_close, close, close[1]], lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
++float znL = rbRx ? request.security(znSym, timeframe.period, close, ignore_invalid_symbol = true) : na   // loaded only with the rescale on
++
+ // ═══════════════════════════════════════════════════════════════ Today, live
+ int  tfM  = math.max(1, int(timeframe.in_seconds() / 60))
+ int  mod  = hour(time, TZ) * 60 + minute(time, TZ)
+@@ -701,8 +711,8 @@
+     t
+ 
+ // ═══════════════════════════════════════════════════════════════ Model structure on the price chart
+-bool gCPI = CP.includes(calK)
+-bool gAft = CP.includes(tdPK) and not gCPI                   // the trading day after a CPI day
++bool gCPI = (CP.binary_search(calK) >= 0)
++bool gAft = (CP.binary_search(tdPK) >= 0) and not gCPI                   // the trading day after a CPI day
+ bool gOn  = showStr and recent
+ bool wkd  = dayofweek(time, TZ) >= 2 and dayofweek(time, TZ) <= 6
+ var float drH  = na
+@@ -776,8 +786,13 @@
+ var linefill c3Fl = na
+ var label    c3Ht = na
+ var label    c3Lt = na
+-string c3Tip = "CPI dealing range: the 08:30–09:00 high and low. NQ + ES + RTY 1-minute, 102 CPI days 2018–26 (304 symbol-days) vs normal days: the window ran a median 0.37 ADR20 (80%: 0.77) vs 0.12. After 09:00, RTH took its high by 16:14 on 74% of CPI days (normal 89%), its low 70% (87%), both 48% (77%), all held. The RTH close: above it 37% · inside 28% · below 35% (normal 48 · 10 · 42). Its direction did not carry: RTH closed the 08:30–09:00 way 48%. Which side trades first after 09:00 follows where price sits in the range (at 25% of the way up, the high goes first about 25% of the time): across 100 CPI days 2018–26 the gap to that was −2.6 ± 2.8 points."
+-string x25Tip = "±0.25: a quarter of the 08:30–09:00 range beyond its high and low. How often RTH (09:00–16:14) reached them on CPI days, NQ + ES + RTY 1-minute, 103 days 2018–26 (307 symbol-days): +0.25 above the high 62% (normal days 83%) · −0.25 below the low 60% (83%) · either 90% (100%) · both 32% (67%). Once the high broke, it carried on to +0.25 83% (94%); once the low broke, to −0.25 85% (95%). All held in 2018–24 and 2025–26 and on NQ, ES and RTY, but 2025–26 ran lower: +0.25 45%, −0.25 53%. CPI ranges are wide, so their extensions are reached less often than a normal day's."
++// long texts live in one runtime array, so each is embedded once (Pine folds a constant string into every use)
++var array<string> TXA = array.new<string>()
++txAdd(string s) =>
++    TXA.push(s)
++    TXA.size() - 1
++var int c3Tip = txAdd("CPI dealing range: the 08:30–09:00 high and low. NQ + ES + RTY 1-minute, 102 CPI days 2018–26 (304 symbol-days) vs normal days: the window ran a median 0.37 ADR20 (80%: 0.77) vs 0.12. After 09:00, RTH took its high by 16:14 on 74% of CPI days (normal 89%), its low 70% (87%), both 48% (77%), all held. The RTH close: above it 37% · inside 28% · below 35% (normal 48 · 10 · 42). Its direction did not carry: RTH closed the 08:30–09:00 way 48%. Which side trades first after 09:00 follows where price sits in the range (at 25% of the way up, the high goes first about 25% of the time): across 100 CPI days 2018–26 the gap to that was −2.6 ± 2.8 points.")
++var int x25Tip = txAdd("±0.25: a quarter of the 08:30–09:00 range beyond its high and low. How often RTH (09:00–16:14) reached them on CPI days, NQ + ES + RTY 1-minute, 103 days 2018–26 (307 symbol-days): +0.25 above the high 62% (normal days 83%) · −0.25 below the low 60% (83%) · either 90% (100%) · both 32% (67%). Once the high broke, it carried on to +0.25 83% (94%); once the low broke, to −0.25 85% (95%). All held in 2018–24 and 2025–26 and on NQ, ES and RTY, but 2025–26 ran lower: +0.25 45%, −0.25 53%. CPI ranges are wide, so their extensions are reached less often than a normal day's.")
+ if gOn and gCPI and showDR and tfM <= 30 and mod >= 510 and mod < 540
+     float ce_ = na
+     if nz(c3K) != calK
+@@ -789,8 +804,8 @@
+         c3Ll := line.new(time, c3L, time, c3L, xloc = xloc.bar_time, color = cDR, style = lsOf(stDR), width = wDR, force_overlay = true)
+         c3Cl := drEq ? line.new(time, ce_, time, ce_, xloc = xloc.bar_time, color = color.new(cDR, 25), style = line.style_dotted, force_overlay = true) : na
+         c3Fl := drFill ? linefill.new(c3Hl, c3Ll, color.new(cDR, 92)) : na
+-        c3Ht := label.new(time, c3H, "CPI DR high", xloc = xloc.bar_time, color = #00000000, textcolor = cDR, style = label.style_label_lower_left, size = lbSz, tooltip = c3Tip, force_overlay = true)
+-        c3Lt := label.new(time, c3L, "CPI DR low", xloc = xloc.bar_time, color = #00000000, textcolor = cDR, style = label.style_label_upper_left, size = lbSz, tooltip = c3Tip, force_overlay = true)
++        c3Ht := label.new(time, c3H, "CPI DR high", xloc = xloc.bar_time, color = #00000000, textcolor = cDR, style = label.style_label_lower_left, size = lbSz, tooltip = TXA.get(c3Tip), force_overlay = true)
++        c3Lt := label.new(time, c3L, "CPI DR low", xloc = xloc.bar_time, color = #00000000, textcolor = cDR, style = label.style_label_upper_left, size = lbSz, tooltip = TXA.get(c3Tip), force_overlay = true)
+     else
+         c3H := math.max(c3H, high)
+         c3L := math.min(c3L, low)
+@@ -825,8 +840,8 @@
+         int   t0_ = keyAt(calK, 510)
+         trimL(line.new(t0_, c3H + r25, te, c3H + r25, xloc = xloc.bar_time, color = color.new(cDR, 35), style = line.style_dashed, force_overlay = true), te)
+         trimL(line.new(t0_, c3L - r25, te, c3L - r25, xloc = xloc.bar_time, color = color.new(cDR, 35), style = line.style_dashed, force_overlay = true), te)
+-        trimT(label.new(te, c3H + r25, "CPI DR +0.25 · 62%", xloc = xloc.bar_time, color = #00000000, textcolor = color.new(cDR, 15), style = label.style_label_left, size = lbSz, tooltip = x25Tip, force_overlay = true), te)
+-        trimT(label.new(te, c3L - r25, "CPI DR −0.25 · 60%", xloc = xloc.bar_time, color = #00000000, textcolor = color.new(cDR, 15), style = label.style_label_left, size = lbSz, tooltip = x25Tip, force_overlay = true), te)
++        trimT(label.new(te, c3H + r25, "CPI DR +0.25 · 62%", xloc = xloc.bar_time, color = #00000000, textcolor = color.new(cDR, 15), style = label.style_label_left, size = lbSz, tooltip = TXA.get(x25Tip), force_overlay = true), te)
++        trimT(label.new(te, c3L - r25, "CPI DR −0.25 · 60%", xloc = xloc.bar_time, color = #00000000, textcolor = color.new(cDR, 15), style = label.style_label_left, size = lbSz, tooltip = TXA.get(x25Tip), force_overlay = true), te)
+ // the window's high / low box: CPI days, lighter on the day after
+ var box   wBx = na
+ var int   wK  = na
+@@ -943,6 +958,123 @@
+             GT.remove(i)
+             GTE.remove(i)
+ 
++// ═══════════════════════════════════════════════════════════════ Rikugan blend (Dec 2026)
++// R = c × the prior VIX9D close ÷ 100 ÷ √252 × the 18:00 open, fixed for the trading day (Rikugan, c per market). The day's
++// multiplier = median session range on these days ÷ all days, in R (NQ + ES 1-minute, fitted 2018–24, scored 2025–26).
++float RB_C = syminfo.root == "NQ" or syminfo.root == "MNQ" ? 1.55 : syminfo.root == "RTY" or syminfo.root == "M2K" ? 1.72 : syminfo.root == "YM" or syminfo.root == "MYM" ? 1.13 : 1.12
++var float rbR = na
++if tdSt
++    float v9_ = not na(r9TC) and r9TC <= time ? r9C0 : r9C1
++    rbR := v9_ > 0 ? RB_C * v9_ / 100.0 / math.sqrt(252.0) * open : na
++// day type 0 FOMC · 1 NFP · 2 CPI · 3 day after FOMC · 4 FOMC day 1 · 5 NFP week Mon–Thu · 6 normal
++rbMult(int ty) => ty == 1 ? 1.16 : ty == 2 ? 1.14 : ty == 3 ? 1.29 : ty == 4 ? 0.91 : ty == 6 ? 0.97 : 1.0
++ckTy(int i) => i == 0 ? 2 : 6
++// points per ADR20 unit of clock row i: the row's median day range set to multiplier × R (ADR20 when R sizing is off)
++rbSc(int i) => rbSize and AN == 0 and rbR > 0 and ck(i, 0, 2, 45) > 0 ? rbMult(ckTy(i)) * rbR / ck(i, 0, 2, 45) : tdO * ADRtd
++
++var array<float> RBQ = array.from(0.302,0.42,0.572,0.772,0.791,1.049,1.335,1.578,0.232,0.379,0.647,1.055,0.774,1.019,1.412,1.722,0.139,0.212,0.336,0.51,0.714,0.937,1.12,1.408,0.325,0.467,0.712,1.016,0.668,0.966,1.334,1.654,0.454,0.591,0.791,1.113)
++var array<float> RBO = array.from(0.938,0.903,0.824,na,na,0.873,0.894,0.743,0.728,0.471)
++var array<float> RBX = array.from(0.274,0.261,0.274,0.28,0.333,0.333,0.282,0.308,0.248,0.265,0.293,0.334,0.059,0.076,0.084,0.098)
++RB_A  = 510
++RB_W0 = 510
++RB_W1 = 540
++bool rbTF = timeframe.isintraday and timeframe.in_seconds() <= 1800
++bool rbEv = rbTF and CP.binary_search(calK) >= 0
++// the release: the minute before (close, the session's high and low), the first bar, the window and the range after it
++var int   rbK  = na
++var int   rbT0 = na
++var float rbP0 = na
++var float rbPH = na
++var float rbPL = na
++var float rbFX = na
++var float rbH  = na
++var float rbL  = na
++var float rbWH = na
++var float rbWL = na
++var float rbRd = na
++var float rbZ0 = na
++var float rbSx = 1.0
++var bool  rbZd = false
++var bool  rbUp = false
++if rbEv and mod >= RB_A and mod < 1020 and (mod[1] < RB_A or calK[1] != calK)
++    rbK  := calK
++    rbT0 := time
++    rbP0 := close[1]
++    rbPH := tdH[1]
++    rbPL := tdL[1]
++    rbUp := close > close[1]
++    rbFX := rbUp ? low : high
++    rbH  := high
++    rbL  := low
++    rbWH := na
++    rbWL := na
++    rbRd := rbR
++    rbZ0 := znL[1]
++    rbSx := 1.0
++    rbZd := false
++else if rbK == calK and mod >= RB_A and mod < 1020
++    rbH := math.max(rbH, high)
++    rbL := math.min(rbL, low)
++if rbK == calK and mod >= RB_W0 and mod < RB_W1
++    rbWH := na(rbWH) ? high : math.max(rbWH, high)
++    rbWL := na(rbWL) ? low : math.min(rbWL, low)
++// ZN's move over the first five minutes rescales the post-release bands
++if rbK == calK and not rbZd and mod >= RB_A and mod + tfM >= RB_A + 5
++    rbZd := true
++    float z_ = rbZ0 > 0 and znL > 0 ? math.abs(math.log(znL / rbZ0)) * 1e4 / 36.11 : na
++    rbSx := na(z_) ? 1.0 : math.exp(0.359 * (z_ - 0.66))
++var array<line>  RBL = array.new<line>()
++var array<label> RBT = array.new<label>()
++// completion bands for a range hi / lo: from lo up and hi down at row r's quantiles × R × sx, the ones not yet reached
++rbBands(float hi, float lo, float R, float sx, int r, int t0, int t1, string nm, string tip) =>
++    if R > 0 and hi > lo and t1 > t0
++        for i = 0 to 3
++            float d = RBQ.get(r * 4 + i) * sx * R
++            if hi - lo < d
++                color c = color.new(cRB, 15 + 15 * i)
++                string s = nm + (i == 0 ? " p25" : i == 1 ? " p50" : i == 2 ? " p75" : " p90")
++                RBL.push(line.new(t0, lo + d, t1, lo + d, xloc = xloc.bar_time, color = c, style = i == 1 ? line.style_solid : line.style_dashed, force_overlay = true))
++                RBL.push(line.new(t0, hi - d, t1, hi - d, xloc = xloc.bar_time, color = c, style = i == 1 ? line.style_solid : line.style_dashed, force_overlay = true))
++                RBT.push(label.new(t1, lo + d, s + " ↑", xloc = xloc.bar_time, color = #00000000, textcolor = c, style = label.style_label_left, size = size.tiny, tooltip = tip, force_overlay = true))
++                RBT.push(label.new(t1, hi - d, s + " ↓", xloc = xloc.bar_time, color = #00000000, textcolor = c, style = label.style_label_left, size = size.tiny, tooltip = tip, force_overlay = true))
++    true
++_islast_1() =>
++    for l in RBL
++        l.delete()
++    for t in RBT
++        t.delete()
++    RBL.clear()
++    RBT.clear()
++    bool sh_ = not na(rbK) and keyTime(rbK) > timenow - markD * 86400000
++    string mw = rbBand == "Window + post-release" or rbBand == "Window only" ? "w" : ""
++    string mp = rbBand == "Window + post-release" or rbBand == "Post-release only" ? "p" : ""
++    int tEnd = keyAt(rbK, 1020)
++    if sh_ and mw == "w" and not na(rbWH)
++        rbBands(rbWH, rbWL, rbRd, 1.0, 2, keyAt(rbK, RB_W0), math.min(keyAt(rbK, RB_W1), time), "win", "Completion bands of the 08:30–08:59 range: p25 / p50 / p75 / p90 of it on CPI days, 0.23/0.38/0.65/1.05 R (NQ + ES 2018–24). R = " + pf(rbRd) + " pts.")
++    if sh_ and mp == "p" and not na(rbH)
++        rbBands(rbH, rbL, rbRd, rbRx ? rbSx : 1.0, 3, keyAt(rbK, RB_W1), math.min(tEnd, time), "post", "Completion bands of the range since 08:30: p25 / p50 / p75 / p90 on CPI days, 0.77/1.02/1.41/1.72 R (NQ + ES 2018–24)" + (rbRx and rbZd ? ", × " + str.tostring(rbSx, "0.00") + " from ZN's first five minutes" : "") + ". R = " + pf(rbRd) + " pts.")
++    if rbTag and sh_ and not na(rbP0)
++        float dU = rbPH - rbP0
++        float dD = rbP0 - rbPL
++        float pN = dU + dD > 0 ? math.max(dU, dD) / (dU + dD) : na
++        string tg = na(pN) ? "" : (dU < dD ? "high" : "low") + " first · " + str.tostring(pN * 100, "0") + "%"
++        string tt = "The session's nearer side at the minute before the release (" + (dU < dD ? "its high, " + pf(dU) : "its low, " + pf(dD)) + " pts away) and the odds a random walk gives it of going first, d_far ÷ (d_near + d_far). On 2025–26 CPI days these odds beat a flat rate by 20% (Brier); distance is all they are: release days showed no pull to the nearer side. On CPI days the far side of the 08:00–08:29 range went first more often than distance implies (61% vs 74% in 2018–24, 72% vs 78% in 2025–26)."
++        float u_  = rbRd > 0 ? (rbPH - rbPL) / rbRd : na
++        int   b_  = na(u_) ? -1 : u_ < 0.61 ? 0 : u_ < 0.77 ? 1 : u_ < 1.0 ? 2 : u_ < 1.31 ? 3 : u_ < 1.64 ? 4 : -1
++        float oE  = b_ >= 0 ? RBO.get(b_) : na
++        float oN  = b_ >= 0 ? RBO.get(5 + b_) : na
++        string nb = b_ == 0 ? "0.61" : b_ == 1 ? "0.77" : b_ == 2 ? "1.00" : b_ == 3 ? "1.31" : "1.64"
++        tg += na(oE) ? "" : "\nnext band " + nb + "R by 17:00 · " + str.tostring(oE * 100, "0") + "%"
++        tt += na(oE) ? "" : "\nAt the minute before, the session had reached " + str.tostring(u_, "0.00") + "R. CPI days from there reached the next band (" + nb + "R) by 17:00 " + str.tostring(oE * 100, "0") + "% of the time; normal days at the same minute " + str.tostring(oN * 100, "0") + "% (2018–26, NQ + ES). Bands with under 10 event days show no odds."
++        RBT.push(label.new(rbT0, rbP0, tg, xloc = xloc.bar_time, color = #00000000, textcolor = cRB, style = label.style_label_right, size = size.tiny, tooltip = tt, force_overlay = true))
++        int kI = tfM == 1 ? 0 : tfM == 2 ? 1 : tfM == 3 ? 2 : tfM == 5 ? 3 : -1
++        if kI >= 0
++            bool lo_ = rbUp
++            RBT.push(label.new(rbT0, rbFX, "◆ " + (lo_ ? "release low" : "release high"), xloc = xloc.bar_time, color = #00000000, textcolor = cRB, style = lo_ ? label.style_label_upper_left : label.style_label_lower_left, size = size.tiny, tooltip = "The first bar's far end (" + str.tostring(tfM) + " min): the post-release " + (lo_ ? "low" : "high") + " was already in by then on " + str.tostring(RBX.get(kI) * 100, "0") + "% of CPI days in 2018–24 and " + str.tostring(RBX.get(4 + kI) * 100, "0") + "% in 2025–26 (normal days " + str.tostring(RBX.get(12 + kI) * 100, "0") + "%). That first bar did a median " + str.tostring(RBX.get(8 + kI) * 100, "0") + "% of the range from the release to 17:00, so most of the move is still to come.", force_overlay = true))
++    true
++if barstate.islast
++    _islast_1()
++
+ // ═══════════════════════════════════════════════════════════════ Event clock (indicator pane)
+ bool clkTF = timeframe.isintraday and timeframe.in_seconds() <= 3600
+ bool clkGo = clkOn and clkTF and paneV == "Event clock"
+@@ -962,7 +1094,7 @@
+ float eEnd = math.min(1380.0, elM + tfM)
+ int   jB   = math.min(45, math.max(0, int(math.ceil(eEnd / 30.0)) - 1))
+ float fB   = math.max(0.0, math.min(1.0, (eEnd - 30.0 * jB) / 30.0))
+-float scP  = tdO * ADRtd
++float scP  = rbSc(ckI)
+ float vPts = clkR ? tdH - tdL : close - tdO
+ float vAdr = scP > 0 ? vPts / scP : na
+ float q25B = ckAt(ckI, mSel, 1, jB, fB)
+@@ -974,7 +1106,7 @@
+ plot(clkGo and kPast and not isTd and not tdSt ? vPts : na, "Earlier days", color = color.new(cSub, 75), linewidth = 1, style = plot.style_linebr, display = display.all - display.status_line)
+ // invisible headroom: with the clock card at the top of the pane, the scale leaves room above the bands for it
+ bool  ckTop = showCk and ckOn == "Indicator pane" and str.startswith(ckPos, "Top")
+-float hdrm  = clkGo and scP > 0 ? math.max(ck(ckI, mSel, 4, 45), ck(NCK - 1, mSel, 4, 45)) * scP * (ckTop ? 1.75 : 1.1) : na
++float hdrm  = clkGo and scP > 0 ? math.max(ck(ckI, mSel, 4, 45) * scP, ck(NCK - 1, mSel, 4, 45) * rbSc(NCK - 1)) * (ckTop ? 1.75 : 1.1) : na
+ plot(hdrm, "Headroom", color = #00000000, editable = false, display = display.pane)
+ 
+ var array<polyline> KP = array.new<polyline>()
+@@ -1017,8 +1149,8 @@
+         KP.push(kPath(ckI, mSel, 2, t0, scP, ce, 2, line.style_solid))
+         KT.push(label.new(tE, ck(ckI, mSel, 2, 45) * scP, ckName(ckI) + " median " + pf(ck(ckI, mSel, 2, 45) * scP), xloc = xloc.bar_time, color = #00000000, textcolor = ce, style = label.style_label_left, size = size.tiny))
+         if kRef
+-            KP.push(kPath(iR, mSel, 2, t0, scP, cR, 1, line.style_dashed))
+-            KT.push(label.new(tE, ck(iR, mSel, 2, 45) * scP, ckName(iR) + (ckEv ? "" : " (next)") + " " + pf(ck(iR, mSel, 2, 45) * scP), xloc = xloc.bar_time, color = #00000000, textcolor = cR, style = label.style_label_left, size = size.tiny))
++            KP.push(kPath(iR, mSel, 2, t0, rbSc(iR), cR, 1, line.style_dashed))
++            KT.push(label.new(tE, ck(iR, mSel, 2, 45) * rbSc(iR), ckName(iR) + (ckEv ? "" : " (next)") + " " + pf(ck(iR, mSel, 2, 45) * rbSc(iR)), xloc = xloc.bar_time, color = #00000000, textcolor = cR, style = label.style_label_left, size = size.tiny))
+         for s in str.split(REL, ",")
+             float rm = str.tonumber(s)
+             if not na(rm)
+@@ -1324,6 +1456,7 @@
+                 TEr.push(int(str.tonumber(f.get(2))))
+                 TEg.push(f.size() > 3 ? str.tonumber(f.get(3)) : na)
+                 TEp.push(f.size() > 4 ? str.tonumber(f.get(4)) : na)
++    true
+ if barstate.isfirst
+     _isfirst_1()
+ 
+@@ -1413,12 +1546,10 @@
+     shM := showGh and hasS and (pNow or offDayI == "Next event's model")
+     // model candle: typical range of this event (median), split above / below the open in the ratio of the median
+     // reaches, and the median close
+-    // optional VIX sizing: the event's median range scaled by today's VIX against its 20-day average and against ADR20
++    // R sizing (Rikugan blend): the event's median range set to its multiplier × R, the trading day only
+     vFac := 1.0
+-    if vixSize and not na(vPrev) and not na(vAvg) and vAvg > 0 and not na(ADRtd) and ADRtd > 0
+-        float iv = math.log(vPrev / math.sqrt(252.0)) - math.log(ADRtd * 100)
+-        float vs = math.log(vPrev / vAvg)
+-        vFac := math.exp((isES ? 0.308 : 0.261) * (iv - (isES ? IVRV_ES : IVRV_NQ)) + (isES ? 1.472 : 1.178) * vs)
++    if rbSize and AN == 0 and rbR > 0 and a > 0 and O > 0 and sv(mTy, 10) > 0
++        vFac := rbMult(mTy) * rbR / (sv(mTy, 10) * a * O)
+     mR := hasS ? sv(mTy, 10) * a * O * vFac : na
+     uS := hasS ? sv(mTy, 3) / math.max(sv(mTy, 3) + sv(mTy, 6), 1e-9) : na
+     mH := O + mR * uS
+@@ -1459,7 +1590,7 @@
+         if showPx
+             putText(2, xw + pW, wH, pf(wH), cSub, #00000000, label.style_label_left, pxSz, "", false)
+             putText(3, xw + pW, wL, pf(wL), cSub, #00000000, label.style_label_left, pxSz, "", false)
+-if barstate.islast
++_islast_2() =>
+     int   nowT = barstate.isrealtime ? timenow : time_close
+     int   dEnd = AN == 2 ? timestamp(TZ, year(nowT, TZ), month(nowT, TZ), dayofmonth(nowT, TZ), 16, 15) : dCloseT
+     string cdD = pCdI ? " · " + leftTx(dEnd - nowT) : ""
+@@ -1468,8 +1599,8 @@
+     if showCh
+         string dHd = (AN == 0 ? "1D" : AN == 1 ? "1D 00:00" : "1D RTH") + cdD + " · " + (pNow ? typeShort(mTy) + " DAY" : "next " + typeShort(mTy) + (na(pDay) ? "" : " " + fmtDay(pDay)))
+         string dR  = hasD ? "range " + pf(dH - dL) : "range —"
+-        string dM  = hasS ? "model " + pf(mR) + (vFac != 1.0 ? " (VIX ×" + str.tostring(vFac, "0.00") + ")" : "") + (live and hasD and mR > 0 ? " · " + p0((dH - dL) / mR) + " filled" : "") : ""
+-        string dTip = hasS ? typeShort(mTy) + " days (" + str.tostring(sv(mTy, 0), "0") + " since 2018): median range " + x2(sv(mTy, 10)) + " ADR20 (middle half " + x2(sv(mTy, 9)) + "–" + x2(sv(mTy, 11)) + "), normal days " + x2(sv(6, 10)) + ". Split above / below the open in the ratio of the median reaches (" + x2(sv(mTy, 3)) + " up, " + x2(sv(mTy, 6)) + " down); the body runs to the median close (" + (sv(mTy, 8) >= 0 ? "+" : "") + x2(sv(mTy, 8)) + "), and " + p0(sv(mTy, 1)) + " of these days closed up. ADR20 = " + pf(a * O) + " pts." + (pNow ? "" : "\nNo " + typeShort(mTy) + " today: this is the next one's model at today's ADR, around today's candle. A size reference, not a forecast.") : "Needs 15+ days of history for ADR20."
++        string dM  = hasS ? "model " + pf(mR) + (vFac != 1.0 ? " (R ×" + str.tostring(rbMult(mTy), "0.00") + ")" : "") + (live and hasD and mR > 0 ? " · " + p0((dH - dL) / mR) + " filled" : "") : ""
++        string dTip = hasS ? typeShort(mTy) + " days (" + str.tostring(sv(mTy, 0), "0") + " since 2018): median range " + x2(sv(mTy, 10)) + " ADR20 (middle half " + x2(sv(mTy, 9)) + "–" + x2(sv(mTy, 11)) + "), normal days " + x2(sv(6, 10)) + ". Split above / below the open in the ratio of the median reaches (" + x2(sv(mTy, 3)) + " up, " + x2(sv(mTy, 6)) + " down); the body runs to the median close (" + (sv(mTy, 8) >= 0 ? "+" : "") + x2(sv(mTy, 8)) + "), and " + p0(sv(mTy, 1)) + " of these days closed up. ADR20 = " + pf(a * O) + " pts." + (vFac != 1.0 ? " Sized by Rikugan's R instead: " + pf(mR) + " pts = ×" + str.tostring(rbMult(mTy), "0.00") + " × R (" + pf(rbR) + ")." : "") + (pNow ? "" : "\nNo " + typeShort(mTy) + " today: this is the next one's model at today's ADR, around today's candle. A size reference, not a forecast.") : "Needs 15+ days of history for ADR20."
+         putText(4, xc, yD, dHd + "\n" + dR + (dM == "" ? "" : "\n" + dM), cTx, cBg, label.style_label_down, chSz, dTip, true)
+         if showWk and not na(wO)
+             putText(5, xw + int(pW / 2), wL, "1W" + cdW + "\nrange " + pf(wH - wL), cTx, cBg, label.style_label_up, chSz, "This week so far (CME week, Sunday 18:00 open), in points.", true)
+@@ -1477,6 +1608,9 @@
+         putText(6, xc, yD, (AN == 0 ? "1D" : AN == 1 ? "1D 00:00" : "1D RTH") + cdD, fgP, #00000000, label.style_label_down, size.tiny, "Time left in today's candle.", false)
+         if showWk and not na(wO)
+             putText(7, xw + int(pW / 2), wH, "1W" + cdW, fgP, #00000000, label.style_label_down, size.tiny, "Time left in this week's candle (Friday 17:00 ET).", false)
++    true
++if barstate.islast
++    _islast_2()
+ 
+     // ── cards
+ if barstate.islast
+@@ -1532,7 +1666,7 @@
+     rg := dOk ? dxHi - dxLo : na
+     bigL := dOk ? 0.5 * dxAtr : na
+     big := dOk and math.abs(net) >= bigL
+-if barstate.islast
++_islast_3() =>
+     if showEv and not na(TS) and rEv >= 0
+         int    r0 = rEv
+         cardHead(TS, r0, cGh, dot + " " + str.upper("Gran Rey Cero") + " · " + ev + " · " + symTag, pfName(pk) + ". Recomputed on " + symR + " 1-minute data 2018–26." + (isNQ or isES ? "" : " This chart is " + syminfo.root + ": the figures are " + symR + "'s."), pNow ? "TODAY" : na(dd) ? "—" : dd == 1 ? "TOMORROW" : "IN " + str.tostring(dd) + "D", pNow ? cGh : #ffffff, pNow ? #ffffff : color.new(#000000, 55))
+@@ -1553,6 +1687,9 @@
+             zoneRow(TS, r0 + 5, cGh, "WEEK", wH, wL, "week")
+             zoneRow(TS, r0 + 6, cGh, "MONTH", moH, moL, "month")
+         cardWide(TS, r0 + EV_N - 1, cGh, "NEXT", (na(n1k) ? "beyond loaded dates" : whenTxt(n1k, today)) + (na(n2k) ? "" : "  →  " + fmtDay(n2k)) + (warn ? " · UPDATE DATES" : ""), n1t + ". Release dates are built in up to " + str.format_time(keyTime(LAST_DATE), "dd MMM yyyy", TZ) + ": add next year's dates (federalreserve.gov, bls.gov/schedule) to S_FOMC, S_CPI and S_NFP, then raise LAST_DATE.", na(n1k) or warn ? cWarn : cTx)
++    true
++if barstate.islast
++    _islast_3()
+ 
+     // ── VIX card: only what held (VIX against its own 20-day average → day range; same-day VIX direction)
+ if barstate.islast
+@@ -1564,7 +1701,7 @@
+         cardRow(TS, r0 + 3, cVx, "DAY", false, "VIX " + (vDn ? "▼" : "▲") + " today → " + symR + " closed up", vOk ? (vDn ? (isES ? "80%" : "78%") : (isES ? "23%" : "25%")) : "—", "of days", "Same day, 2018–26: " + symR + " closed up (trading day) on " + (isES ? "80%" : "78%") + " of days VIX fell and " + (isES ? "23%" : "25%") + " of days it rose. It describes the day, it does not forecast it.")
+ 
+     // ── DXY card (last three years: Oct 2023 → Aug 2026, first two years then the last one)
+-if barstate.islast
++_islast_4() =>
+     if showDx and not na(TS) and rDx >= 0
+         int    r0  = rDx
+         cardHead(TS, r0, cDxc, dot + " DXY " + (dOk ? str.tostring(dxL, "0.00") + "  " + (net >= 0 ? "▲ " : "▼ ") + str.tostring(math.abs(nz(dxDay)) * 100, "0.00") + "%" : "— (no data)"), "DXY since the 18:00 open.", big ? "BIG DAY" : "USUAL DAY", big ? #ffffff : cTx, big ? cHot : cNeu)
+@@ -1575,10 +1712,13 @@
+         cardRow(TS, r0 + 5, cDxc, "✓", true, "DXY 4wk " + (na(dx4) ? "—" : (dx4 >= 0 ? "▲ " : "▼ ") + str.tostring(math.abs(dx4) * 100, "0.0") + "%") + " → day range", na(dx4) ? "—" : dx4 >= 0 ? (isES ? "0.96×" : "0.99×") : (isES ? "0.86×" : "0.88×"), na(dx4) ? "—" : dx4 >= 0 ? (isES ? "0.86×" : "0.88×") : (isES ? "0.96×" : "0.99×"), "Last completed week's 4-week DXY change. After a 4-week rise " + symR + " days ran a median " + (isES ? "0.96× ADR20 vs 0.86×" : "0.99× ADR20 vs 0.88×") + " after a fall (Oct 2023 – Sep 2025 and Oct 2025 – Aug 2026 alike; weekly test p 0.001). Over 2018–24 it did not show, and once VIX is known it adds little.")
+         float ybp = na(ylL) or na(ylPrev) ? na : (ylL - ylPrev) * 100
+         cardRow(TS, r0 + 6, cDxc, "10Y", false, na(ylL) ? "— (no data)" : str.tostring(ylL, "0.000") + "%  " + (na(ybp) ? "" : (ybp >= 0 ? "▲ " : "▼ ") + str.tostring(math.abs(ybp), "0.0") + "bp today"), "", "live", "US 10-year yield, live. Nothing about it held as a range or direction signal here (monthly data only), so it is a readout.")
++    true
++if barstate.islast
++    _islast_4()
+ 
+     // ── mobile card: one narrow table. Header (event · when), NOW (the clock in one row), the held rows in short form or
+     // the tally, then VIX and DXY in one row each. Every row keeps its full explanation in the tooltip.
+-if barstate.islast
++_islast_5() =>
+     if mob and not na(TM)
+         if showEv and mEv >= 0
+             int    r0  = mEv
+@@ -1615,15 +1755,18 @@
+             string xTip = "DXY " + (dOk ? str.tostring(dxL, "0.00") + ", " + (net >= 0 ? "+" : "−") + str.tostring(math.abs(net), "0.00") + " since the 18:00 open; its range so far is " + p0(rg / dxAtr) + " of its 20-day ATR (" + str.tostring(dxAtr, "0.00") + ")" : "—") + ". The battery is the net move against ½ ATR (" + (dOk ? str.tostring(bigL, "0.00") : "—") + "), the line for a big DXY day. On big days " + symR + " closed the trading day the other way to DXY on " + (isES ? "65%" : "60%") + " vs " + (isES ? "53%" : "50%") + " of other days (Oct 2023 – Aug 2026, held in both halves). Same day: it describes how the day finishes."
+             cardRow(TM, mDx, cDxc, "DXY", false, not dOk ? "no data" : big ? symR + " other way " + (isES ? "65%" : "60%") : gauge5(fr) + " " + p0(fr), dOk ? (net >= 0 ? "▲" : "▼") + str.tostring(math.abs(nz(dxDay)) * 100, "0.00") + "%" : "—", "", xTip, big ? cHot : cTx)
+             tc(TM, 4, mDx, big ? "BIG" : "USUAL", big ? #ffffff : cTx, big ? cHot : cNeu, xTip, text.align_center, true)
++    true
++if barstate.islast
++    _islast_5()
+ 
+     // ── clock card
+-if barstate.islast
++_islast_6() =>
+     if showCk and not na(TK)
+         string bN   = ckName(ckI)
+         string eN   = ckName(ckEvI)
+         string nowT = hhmm(int(math.min(1439.0, (elM + tfM + 1080) % 1440)))
+         int    r0   = tkO
+-        cardHead(TK, r0, cGh, dot + " " + str.upper("Gran Rey Cero") + " · CLOCK · " + nowT + " ET", "Today's running range (or net move) from the 18:00 open against the same time of day on " + bN + " days, 2018–26: paths from " + ckN(ckI, isES) + " " + bN + " days" + (ckI != NCK - 1 ? " and " + ckN(NCK - 1, isES) + " normal days" : "") + ", half-hour steps, scaled by today's ADR20" + (scP > 0 ? " (" + pf(scP) + " pts)." : "."), ckEv ? eN + " DAY" : "NORMAL", ckEv ? cGh : #ffffff, ckEv ? #ffffff : color.new(#000000, 55))
++        cardHead(TK, r0, cGh, dot + " " + str.upper("Gran Rey Cero") + " · CLOCK · " + nowT + " ET", "Today's running range (or net move) from the 18:00 open against the same time of day on " + bN + " days, 2018–26: paths from " + ckN(ckI, isES) + " " + bN + " days" + (ckI != NCK - 1 ? " and " + ckN(NCK - 1, isES) + " normal days" : "") + ", half-hour steps, scaled by " + (rbSize and AN == 0 and rbR > 0 ? "R × the day's multiplier (R " + pf(rbR) + " pts)." : "today's ADR20" + (scP > 0 ? " (" + pf(scP) + " pts)." : ".")), ckEv ? eN + " DAY" : "NORMAL", ckEv ? cGh : #ffffff, ckEv ? #ffffff : color.new(#000000, 55))
+         if not clkTF or na(vAdr)
+             cardRow(TK, r0 + 1, cGh, "CLOCK", false, not clkTF ? "needs an intraday chart ≤ 60 min" : "needs 15+ days of history", "", "", "")
+             cardRow(TK, r0 + 2, cGh, "", false, "", "", "", "")
+@@ -1651,6 +1794,9 @@
+                 bestJ := j
+         float nD = ck(NCK - 1, 0, 2, bestJ) - (bestJ > 0 ? ck(NCK - 1, 0, 2, bestJ - 1) : 0.0)
+         cardRow(TK, r0 + 4, cGh, "BUSIEST", false, hhmm(stepEnd(bestJ - 1)) + "–" + hhmm(stepEnd(bestJ)), "+" + x2(bestD), "norm +" + x2(nD), "The half hour in which the median running range of " + eN + " days grows most, against normal days in the same half hour.", ckEv ? cGh : cTx)
++    true
++if barstate.islast
++    _islast_6()
+ 
+ // ═══════════════════════════════════════════════════════════════ Model-specific cards (their own last-bar blocks: Pine caps the size of one if block)
+ 

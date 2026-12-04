@@ -1,0 +1,130 @@
+--- Rikugan_v2.pine
++++ Rikugan_v2_1.pine
+@@ -42,6 +42,7 @@
+ pdI   = input.bool(false, "Premium / discount", group = gR, tooltip = "EQ = the midpoint of the session's high and low so far. Premium above it, discount below.", display = display.none)
+ mrkI  = input.bool(true, "Mark band crossings", group = gR, tooltip = "A tag on the candle where the day's range first reached 1.00R, 1.31R and 1.64R, with the side that made the new extreme (▲ high, ▼ low).", display = display.none)
+ nxtI  = input.bool(true, "Next session after 16:15", group = gR, tooltip = "From 16:15 ET, when VIX9D has closed, tomorrow's R is known: a box of open ± half R is drawn over the next session, centred on the last price until tomorrow's 18:00 open is printed.", display = display.none)
++evI   = input.bool(true, "Release days", group = gR, tooltip = "Scales R by the day's multiplier: the median session range on these days ÷ all days, NQ + ES 2018–24 / 2025–26. NFP ×1.16 / 1.28, CPI ×1.14 / 1.08, PPI ×1.05 / 1.03, FOMC eve ×0.91 / 0.75, day after FOMC ×1.29 / 1.25, FOMC day ×1.00 (×1.20 in 2018–24 did not hold), other days ×0.97. On 2025–26 event days the error fell 3–20% against plain R (FOMC day excepted). After the 08:30 CPI / PPI release and the 14:00 FOMC statement, the next-band odds come from those days at the same minute, by the band reached before the release (2018–26, in the scaled R).", display = display.none)
+ cBd   = input.color(#29b6f6, "Bands / EQ", group = gR, inline = "col", display = display.none)
+ cEq   = input.color(#9598a1, "", group = gR, inline = "col", display = display.none)
+ cPrm  = input.color(color.new(#f23645, 94), "Premium / discount", group = gR, inline = "col2", display = display.none)
+@@ -95,6 +96,66 @@
+ // (18:00–02:00, 02:00–08:30, 08:30–12:00, 12:00–17:00); NQ + ES 2018–24 (1.31R before 08:30 pooled, n 48)
+ var array<int>    NXO = array.from(98, 93, 84, 57, 91, 84, 72, 42, 84, 77, 61, 32, 73, 73, 57, 30)
+ var array<string> BKN = array.from("18:00–02:00", "02:00–08:30", "08:30–12:00", "12:00–17:00")
++// Release days (ET), as the calendar models (Hueco Mundo): FOMC decision days, CPI, NFP, PPI at 08:30. Update once a year.
++S_FOMC =  "20180131,20180321,20180502,20180613,20180801,20180926,20181108,20181219,"
++     + "20190130,20190320,20190501,20190619,20190731,20190918,20191030,20191211,"
++     + "20200129,20200429,20200610,20200729,20200916,20201105,20201216,20210127,"
++     + "20210317,20210428,20210616,20210728,20210922,20211103,20211215,20220126,"
++     + "20220316,20220504,20220615,20220727,20220921,20221102,20221214,20230201,"
++     + "20230322,20230503,20230614,20230726,20230920,20231101,20231213,20240131,"
++     + "20240320,20240501,20240612,20240731,20240918,20241107,20241218,20250129,"
++     + "20250319,20250507,20250618,20250730,20250917,20251029,20251210,20260128,"
++     + "20260318,20260429,20260617,20260729,20260916,20261028,20261209,20270127,"
++     + "20270317,20270428,20270609,20270728,20270915,20271027,20271208"
++S_CPI  =  "20180112,20180214,20180313,20180411,20180510,20180612,20180712,20180810,20180913,20181011,20181114,20181212,"
++     + "20190111,20190213,20190312,20190410,20190510,20190612,20190711,20190813,20190912,20191010,20191113,20191211,"
++     + "20200114,20200213,20200311,20200410,20200512,20200610,20200714,20200812,20200911,20201013,20201112,20201210,"
++     + "20210113,20210210,20210310,20210413,20210512,20210610,20210713,20210811,20210914,20211013,20211110,20211210,"
++     + "20220112,20220210,20220310,20220412,20220511,20220610,20220713,20220810,20220913,20221013,20221110,20221213,"
++     + "20230112,20230214,20230314,20230412,20230510,20230613,20230712,20230810,20230913,20231012,20231114,20231212,"
++     + "20240111,20240213,20240312,20240410,20240515,20240612,20240711,20240814,20240911,20241010,20241113,20241211,"
++     + "20250115,20250212,20250312,20250410,20250513,20250611,20250715,20250812,20250911,20251024,20251218,20260113,"
++     + "20260213,20260311,20260410,20260512,20260610,20260714,20260812,20260911,20261014,20261110,20261210,20270113,"
++     + "20270211,20270310,20270413,20270512,20270610,20270714,20270811,20270914,20271014,20271110,20271210"
++S_NFP  =  "20180105,20180202,20180309,20180406,20180504,20180601,20180706,20180803,20180907,20181005,20181102,20181207,"
++     + "20190104,20190201,20190308,20190405,20190503,20190607,20190705,20190802,20190906,20191004,20191101,20191206,"
++     + "20200110,20200207,20200306,20200403,20200508,20200605,20200702,20200807,20200904,20201002,20201106,20201204,"
++     + "20210108,20210205,20210305,20210402,20210507,20210604,20210702,20210806,20210903,20211008,20211105,20211203,"
++     + "20220107,20220204,20220304,20220401,20220506,20220603,20220708,20220805,20220902,20221007,20221104,20221202,"
++     + "20230106,20230203,20230310,20230407,20230505,20230602,20230707,20230804,20230901,20231006,20231103,20231208,"
++     + "20240105,20240202,20240308,20240405,20240503,20240607,20240705,20240802,20240906,20241004,20241101,20241206,"
++     + "20250110,20250207,20250307,20250404,20250502,20250606,20250703,20250801,20250905,20251120,20251216,20260109,"
++     + "20260211,20260306,20260403,20260508,20260605,20260702,20260807,20260904,20261002,20261106,20261204,20270108,"
++     + "20270205,20270305,20270402,20270507,20270604,20270702,20270806,20270903,20271008,20271105,20271203"
++S_PPI  =  "20180111,20180215,20180314,20180410,20180509,20180613,20180711,20180809,20180912,20181010,20181109,20181211,"
++     + "20190115,20190214,20190313,20190411,20190509,20190611,20190712,20190809,20190911,20191008,20191114,20191212,"
++     + "20200115,20200219,20200312,20200409,20200513,20200611,20200710,20200811,20200910,20201014,20201113,20201211,"
++     + "20210115,20210217,20210312,20210409,20210513,20210615,20210714,20210812,20210910,20211014,20211109,20211214,"
++     + "20220113,20220215,20220315,20220413,20220512,20220614,20220714,20220811,20220914,20221012,20221115,20221209,"
++     + "20230118,20230216,20230315,20230413,20230511,20230614,20230713,20230811,20230914,20231011,20231115,20231213,"
++     + "20240112,20240216,20240314,20240411,20240514,20240613,20240712,20240813,20240912,20241011,20241114,20241212,"
++     + "20250114,20250213,20250313,20250411,20250515,20250612,20250716,20250814,20250910,20251125,20260114,20260130,"
++     + "20260227,20260318,20260414,20260513,20260611,20260715,20260813,20260910,20261015,20261113,20261215,20270114,"
++     + "20270212,20270312,20270414,20270513,20270611,20270715,20270810,20270910,20271015,20271112,20271215"
++parseDates(string s) =>
++    array<int> out = array.new<int>()
++    for p in str.split(s, ",")
++        out.push(int(str.tonumber(p)))
++    out
++var array<int> FO = parseDates(S_FOMC)
++var array<int> CP = parseDates(S_CPI)
++var array<int> NP = parseDates(S_NFP)
++var array<int> PP = parseDates(S_PPI)
++dKey(int t) => year(t, TZ) * 10000 + month(t, TZ) * 100 + dayofmonth(t, TZ)
++// the session's day: 0 FOMC · 1 NFP · 2 CPI · 3 PPI · 4 day after FOMC · 5 FOMC eve · 6 other; k = this session, p = the one before
++dayTy(int k, int p) =>
++    int n = dKey(timestamp(TZ, int(k / 10000), int(k / 100) % 100, k % 100, 12, 0) + 86400000)
++    FO.binary_search(k) >= 0 ? 0 : NP.binary_search(k) >= 0 ? 1 : CP.binary_search(k) >= 0 ? 2 : PP.binary_search(k) >= 0 ? 3 : FO.binary_search(p) >= 0 ? 4 : FO.binary_search(n) >= 0 or (dayofweek(timestamp(TZ, int(k / 10000), int(k / 100) % 100, k % 100, 12, 0), TZ) == dayofweek.friday and FO.binary_search(dKey(timestamp(TZ, int(k / 10000), int(k / 100) % 100, k % 100, 12, 0) + 3 * 86400000)) >= 0) ? 5 : 6
++var array<float>  EVM = array.from(1.0, 1.16, 1.14, 1.05, 1.29, 0.91, 0.97)
++var array<string> EVN = array.from("FOMC", "NFP", "CPI", "PPI", "FOMC +1", "FOMC eve", "")
++// after the release (CPI / PPI 08:30, FOMC 14:00): odds of the next band by 17:00 from the band reached before it, in the
++// scaled R, 2018–26 NQ + ES (na: under 10 days). Rows CPI, PPI, FOMC, then other days at 08:30 and at 14:00 (× 0.97)
++var array<float>  EVO = array.from(0.865, 0.95, 0.833, na, na, 0.951, 1.0, 0.818, na, na, 0.867, 0.96, 0.611, 0.615, na, 0.885, 0.897, 0.761, 0.736, 0.5, 0.438, 0.428, 0.309, 0.286, 0.287)
+ float cK = cMode == "Custom" ? cCus : CA.get(mkt)
+ bool  tested = cMode == "Auto by market" and mkt < 4
+ 
+@@ -121,6 +182,9 @@
+ var int   t0   = na
+ var int   lastB = -1                                                   // highest band reached (index into BND), −1 none
+ var int   lastK = na                                                   // block it was reached in
++var int   evT  = 6                                                     // the session's day type
++var int   evE  = -1                                                    // release row (0 CPI, 1 PPI, 2 FOMC), −1 none
++var int   evB  = na                                                    // band reached before the release
+ var bool  eth  = true
+ var array<label> MK = array.new<label>()
+ string xMsg = ""
+@@ -133,13 +197,19 @@
+         v9s  := v9Done
+         rvS  := rv20
+         adS  := adr20
+-        R    := na(v9s) ? na : cK * v9s / 100 / math.sqrt(252) * sO
++        int k_ = dKey(time + 6 * 3600000)
++        evT  := dayTy(k_, dKey(time - 18 * 3600000))
++        evE  := evT == 2 ? 0 : evT == 3 ? 1 : evT == 0 ? 2 : -1
++        evB  := na
++        R    := na(v9s) ? na : cK * v9s / 100 / math.sqrt(252) * sO * (evI ? EVM.get(evT) : 1.0)
+         lastB := -1
+         lastK := na
+         eth  := relM < 15                                              // an extended-hours chart opens the session at 18:00
+     else
+         sHi := math.max(sHi, high)
+         sLo := math.min(sLo, low)
++    if evE >= 0 and na(evB) and not newS and relM >= (evE == 2 ? 1200 : 870)
++        evB := lastB
+     if R > 0
+         float u = (sHi - sLo) / R
+         while lastB < 4 and u >= BND.get(lastB + 1)
+@@ -265,7 +335,7 @@
+         TC.cell(1, 0, mName, text_color = #ffffff, bgcolor = cHdr, text_size = tSz, text_halign = text.align_left, text_font_family = font.family_monospace, tooltip = tipH)
+         TC.cell(2, 0, tested and eth ? "" : tested ? "RTH" : "untested", text_color = #ffffff, bgcolor = cHdr, text_size = tSz, text_halign = text.align_right, text_font_family = font.family_monospace, tooltip = tipH)
+         string tipR = "R = c × prior VIX9D close (" + str.tostring(v9s, "0.00") + ") ÷ 100 ÷ √252 × the 18:00 open: the median session range. p25 0.77R, p75 1.31R, p90 1.64R; 92 / 77 / 52 / 27 / 11% of sessions end beyond 0.61 / 0.77 / 1.00 / 1.31 / 1.64R (2018–24; 2025–26 within 1 point).\nVIX9D beat ADR20 as the next session's range forecast by 15% (NQ) and 21% (ES) in 2018–24, 10% and 20% in 2025–26 (mean abs log error, p < 0.001); RTY 10% and 16%, YM 16% and 16% on daily ranges.\nADR20 today " + pct(100 * adS) + " (" + (na(adS) ? "—" : str.tostring(adS * sO / R, "0.00")) + "× R). ADR20 lags: NQ's next range was 1.65–1.74% in every IV/RV third while ADR20 went from 2.10% to 1.42%."
+-        cRow(1, "R", pct(100 * R / sO), pts(R) + " pts", tipR)
++        cRow(1, "R" + (evI and evT < 6 ? " " + EVN.get(evT) : ""), pct(100 * R / sO), pts(R) + " pts", (evI and evT < 6 ? EVN.get(evT) + " day: R × " + str.tostring(EVM.get(evT), "0.00") + " (Release days).\n" : "") + tipR)
+         int r = 2
+         if not mob
+             cRow(r, th == 0 ? "RV > IV" : th == 2 ? "IV > RV" : "IV ≈ RV", na(ivrv) ? "—" : str.tostring(ivrv, "0.00"), "beats ADR20 " + str.tostring(PBG.get(mkt * 3 + th)) + "%", "IV = VIX9D's one-session move, RV = sd of the last 20 daily % returns; thirds fixed on 2018–24 (" + str.tostring(TLO.get(mkt), "0.00") + " / " + str.tostring(THI.get(mkt), "0.00") + "). The session's range beat ADR20: NQ 22 / 42 / 62%, ES 17 / 39 / 65%, RTY 26 / 39 / 61% (RV > IV / IV ≈ RV / IV > RV, 2018–24); 2025–26 NQ 22 / 45 / 59%, ES 20 / 38 / 60%, RTY 19 / 36 / 62%.")
+@@ -275,8 +345,10 @@
+         int kIx = na(lastK) ? 0 : lastK                                  // safe indices (both ternary branches may be evaluated)
+         int bIx = math.max(0, math.min(lastB, 3))
+         string nxV = lastB < 0 ? "→ 0.61R" : lastB >= 4 ? "past p90" : "→ " + str.tostring(BND.get(bIx + 1), "0.00") + "R"
+-        string nxW = lastB < 0 ? "92%" : lastB >= 4 ? "11% of days" : str.tostring(NXO.get(bIx * 4 + kIx)) + "%"
+-        cRow(r, "next", nxV, nxW, "Odds the day's range reaches the next band by 17:00, from the band reached and the time block it was reached in" + (lastB >= 0 and lastB < 4 ? " (" + BKN.get(kIx) + ")" : "") + ". NQ + ES 2018–24; scored on 2025–26: Brier 0.169 against 0.200 for the band alone.\n0.61R → 0.77R: 98 / 93 / 84 / 57% (18:00–02:00 / 02:00–08:30 / 08:30–12:00 / 12:00–17:00).\n0.77R → 1.00R: 91 / 84 / 72 / 42%.\n1.00R → 1.31R: 84 / 77 / 61 / 32% (2025–26: 82 / 86 / 57 / 26%).\n1.31R → 1.64R: 73 (before 08:30) / 57 / 30%.")
++        float  eO  = evI and evE >= 0 and not na(evB) and lastB == evB and lastB < 4 ? EVO.get(evE * 5 + lastB + 1) : na
++        float  eN  = na(eO) ? na : EVO.get((evE == 2 ? 20 : 15) + lastB + 1)
++        string nxW = not na(eO) ? str.tostring(eO * 100, "0") + "% " + EVN.get(evT) : lastB < 0 ? "92%" : lastB >= 4 ? "11% of days" : str.tostring(NXO.get(bIx * 4 + kIx)) + "%"
++        cRow(r, "next", nxV, nxW, (na(eO) ? "" : EVN.get(evT) + " day, after the release: " + EVN.get(evT) + " days that had reached this band before it went on to the next one by 17:00 " + str.tostring(eO * 100, "0") + "% of the time; other days at the same minute " + str.tostring(eN * 100, "0") + "% (2018–26, NQ + ES, in the scaled R).\n\n") + "Odds the day's range reaches the next band by 17:00, from the band reached and the time block it was reached in" + (lastB >= 0 and lastB < 4 ? " (" + BKN.get(kIx) + ")" : "") + ". NQ + ES 2018–24; scored on 2025–26: Brier 0.169 against 0.200 for the band alone.\n0.61R → 0.77R: 98 / 93 / 84 / 57% (18:00–02:00 / 02:00–08:30 / 08:30–12:00 / 12:00–17:00).\n0.77R → 1.00R: 91 / 84 / 72 / 42%.\n1.00R → 1.31R: 84 / 77 / 61 / 32% (2025–26: 82 / 86 / 57 / 26%).\n1.31R → 1.64R: 73 (before 08:30) / 57 / 30%.")
+ if barstate.islast and not act and showCrd
+     if na(TC)
+         TC := table.new(posOf(crdPos), 1, 1, border_width = 0, frame_width = 1, frame_color = cHdr)
