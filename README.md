@@ -4,6 +4,8 @@
 
 The tests, data and build scripts behind the release-day additions in [Desgarrón](https://github.com/unclehk2000/desgarron) (NFP), [Gran Rey Cero](https://github.com/unclehk2000/gran-rey-cero) (CPI), [Vizard](https://github.com/unclehk2000/vizard) (FOMC), [Hollow](https://github.com/unclehk2000/hollow) (NFP week, day after FOMC), [Hueco Mundo](https://github.com/unclehk2000/hueco-mundo), and, in [twelfth-division](https://github.com/unclehk2000/twelfth-division), Benihime v3 (CPI / PPI) and Rikugan. Python 3, MPL 2.0.
 
+*Status (8 Dec 2026): the additions studied here ship in the published modules and in [Hueco Mundo](https://github.com/unclehk2000/hueco-mundo), the macro event terminal that runs all four on one TradingView chart.*
+
 ![Gran Rey Cero with the Rikugan blend](mocks/GranRey_CPI_2018-02-14.png)
 
 ## Question
